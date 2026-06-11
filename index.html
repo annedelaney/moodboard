@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BoardApp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous"></script>
+<style>
+:root {
+  --bg: #f7f4ef;
+  --sidebar-bg: #1c1917;
+  --toolbar-bg: #fdfcfb;
+  --card-bg: #fdfcfb;
+  --card-shadow: 0 1px 4px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.05);
+  --text: #1c1917;
+  --text-muted: #a8a29e;
+  --border: #e7e3dc;
+  --accent: #c2410c;
+  --sidebar-text: #ccc;
+  --dot-color: #ddd8d0;
+  --serif: 'Lora', Georgia, serif;
+  --sans: 'DM Sans', system-ui, sans-serif;
+}
+.dark {
+  --bg: #1c1917;
+  --toolbar-bg: #28211e;
+  --card-bg: #28211e;
+  --card-shadow: 0 1px 4px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.3);
+  --text: #e7e3dc;
+  --text-muted: #78716c;
+  --border: #3a322e;
+  --dot-color: #2a2420;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- TOOLBAR ---- */
+#toolbar {
+  height: 50px;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 6px;
+  z-index: 200;
+  flex-shrink: 0;
+}
+
+#board-title {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 500;
+  font-style: italic;
+  color: var(--text);
+  border: none;
+  background: transparent;
+  outline: none;
+  width: 180px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  letter-spacing: -0.01em;
+}
+#board-title:hover { background: var(--border); }
+
+.sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+
+.tbtn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s;
+  flex-shrink: 0;
+  letter-spacing: 0.01em;
+}
+.tbtn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.tibtn {
+  width: 30px; height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  transition: all 0.14s;
+  flex-shrink: 0;
+}
+.tibtn:hover { background: var(--border); }
+.tibtn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+#zoom-pct { font-size: 11px; color: var(--text-muted); min-width: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+
+/* ---- LAYOUT ---- */
+#app { display: flex; flex: 1; overflow: hidden; }
+
+/* ---- SIDEBAR ---- */
+#sidebar {
+  width: 200px;
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  z-index: 100;
+  border-right: 1px solid rgba(255,255,255,0.04);
+}
+#sidebar-hdr {
+  padding: 16px 16px 10px;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: #57534e;
+  border-bottom: 1px solid #292524;
+}
+#boards-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+.board-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 400;
+  color: #78716c;
+  transition: background 0.1s, color 0.1s;
+  user-select: none;
+}
+.board-row:hover { background: #292524; color: #d6d3d1; }
+.board-row.active { background: #292524; color: #fafaf9; font-weight: 500; }
+.board-row .bname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-row .bdel { opacity: 0; font-size: 16px; line-height: 1; color: #57534e; transition: opacity 0.1s; }
+.board-row:hover .bdel { opacity: 1; }
+#add-board-btn {
+  margin: 8px 14px 14px;
+  padding: 7px;
+  border: 1px dashed #292524;
+  border-radius: 6px;
+  background: transparent;
+  color: #57534e;
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.12s;
+}
+#add-board-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---- CANVAS ---- */
+#canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, var(--dot-color) 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+#canvas-wrap.grabbing { cursor: grabbing; }
+
+#canvas {
+  position: absolute;
+  top: 0; left: 0;
+  transform-origin: 0 0;
+}
+
+#conn-svg {
+  position: absolute;
+  top: 0; left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* ---- CARDS ---- */
+.card {
+  position: absolute;
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  transition: box-shadow 0.2s, transform 0.1s;
+  min-width: 160px;
+  min-height: 80px;
+}
+.card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1), 0 12px 32px rgba(0,0,0,0.08); }
+.card.sel { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+
+.card-hdr {
+  padding: 10px 13px 8px;
+  display: flex; align-items: center; gap: 7px;
+  border-bottom: 1px solid var(--border);
+  cursor: move;
+  flex-shrink: 0;
+}
+.card-icon { font-size: 12px; opacity: 0.45; }
+.card-title-input {
+  flex: 1;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: text;
+}
+
+.card-body {
+  flex: 1;
+  padding: 12px 14px;
+  font-family: var(--serif);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  overflow: auto;
+  cursor: text;
+}
+.card-body[contenteditable]:focus { outline: none; }
+.card-body[contenteditable]:empty:before {
+  content: attr(data-ph);
+  color: var(--text-muted);
+  pointer-events: none;
+  font-style: italic;
+}
+
+/* card color variants */
+.card.cy { background: #fffbeb; border-color: #f5e08a; }
+.card.cb { background: #eff6ff; border-color: #b3d4fe; }
+.card.cg { background: #f0fdf4; border-color: #a7f0be; }
+.card.cp { background: #fdf2f8; border-color: #f5a8d4; }
+.card.cv { background: #faf5ff; border-color: #d4b4fe; }
+.card.co { background: #fff8ed; border-color: #fecda8; }
+.dark .card.cy { background: #2f2a00; border-color: #5a4a00; }
+.dark .card.cb { background: #081424; border-color: #1a3666; }
+.dark .card.cg { background: #061a0c; border-color: #0e4a1e; }
+.dark .card.cp { background: #220a14; border-color: #6a1530; }
+.dark .card.cv { background: #160822; border-color: #420a6a; }
+.dark .card.co { background: #221200; border-color: #662800; }
+
+/* column card */
+.card.col-card {
+  background: transparent;
+  border: 2px dashed var(--border);
+  box-shadow: none;
+}
+.card.col-card:hover { box-shadow: none; }
+.card.col-card .card-hdr {
+  background: rgba(255,255,255,0.55);
+  border-radius: 8px 8px 0 0;
+}
+.dark .card.col-card .card-hdr { background: rgba(255,255,255,0.04); }
+
+/* image card */
+.card-img-wrap { flex: 1; padding: 8px; overflow: hidden; }
+.card-img-wrap img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; display: block; }
+
+/* link card */
+.link-body { display: flex; flex-direction: column; gap: 6px; }
+.link-title-el { font-family: var(--serif); font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.4; }
+.link-url-el { font-family: var(--sans); font-size: 11px; color: var(--accent); word-break: break-all; text-decoration: none; opacity: 0.85; }
+.link-url-el:hover { text-decoration: underline; opacity: 1; }
+
+/* checklist */
+.cl-items { display: flex; flex-direction: column; gap: 5px; }
+.cl-item { display: flex; align-items: center; gap: 9px; }
+.cl-item input[type=checkbox] { flex-shrink: 0; cursor: pointer; accent-color: var(--accent); width: 14px; height: 14px; }
+.cl-item .cl-text {
+  flex: 1; outline: none; cursor: text;
+  border: none; background: transparent; color: var(--text);
+  font-family: var(--serif); font-size: 13.5px; line-height: 1.5;
+}
+.cl-item.done .cl-text { text-decoration: line-through; opacity: 0.4; }
+.cl-add { font-family: var(--sans); font-size: 11.5px; color: var(--text-muted); cursor: pointer; margin-top: 8px; user-select: none; letter-spacing: 0.02em; }
+.cl-add:hover { color: var(--accent); }
+
+/* ports */
+.ports { position: absolute; inset: 0; pointer-events: none; }
+.port {
+  position: absolute;
+  width: 10px; height: 10px;
+  background: var(--accent);
+  border-radius: 50%;
+  border: 2px solid white;
+  opacity: 0;
+  pointer-events: all;
+  cursor: crosshair;
+  transition: opacity 0.12s;
+  z-index: 20;
+  box-shadow: 0 1px 4px rgba(194,65,12,0.4);
+}
+.card:hover .port { opacity: 0.85; }
+.port-t { top: -6px; left: calc(50% - 5.5px); }
+.port-b { bottom: -6px; left: calc(50% - 5.5px); }
+.port-l { left: -6px; top: calc(50% - 5.5px); }
+.port-r { right: -6px; top: calc(50% - 5.5px); }
+
+/* resize handle */
+.rsz {
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 14px; height: 14px;
+  cursor: se-resize;
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 10;
+}
+.card:hover .rsz { opacity: 1; }
+.rsz svg { display: block; }
+
+/* ---- CONTEXT MENU ---- */
+#ctx {
+  position: fixed;
+  background: var(--toolbar-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08), 0 16px 40px rgba(0,0,0,0.1);
+  padding: 5px 0;
+  z-index: 1000;
+  min-width: 168px;
+  display: none;
+}
+.ctx-row {
+  padding: 7px 14px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  color: var(--text);
+  display: flex; align-items: center; gap: 9px;
+  transition: background 0.08s;
+}
+.ctx-row:hover { background: var(--border); }
+.ctx-row.red { color: #c2410c; }
+.ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
+.ctx-colors { display: flex; gap: 7px; padding: 7px 14px; align-items: center; }
+.ctx-clr {
+  width: 17px; height: 17px; border-radius: 50%;
+  cursor: pointer; border: 1.5px solid rgba(0,0,0,0.08);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.ctx-clr:hover { transform: scale(1.3); box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+.ctx-label { padding: 3px 14px 0; font-family: var(--sans); font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600; }
+
+/* ---- MODAL ---- */
+#modal-wrap {
+  position: fixed; inset: 0;
+  background: rgba(28,25,23,0.5);
+  z-index: 2000;
+  display: none;
+  align-items: center; justify-content: center;
+  backdrop-filter: blur(2px);
+}
+#modal-wrap.open { display: flex; }
+#modal {
+  background: var(--toolbar-bg);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  padding: 24px;
+  width: 360px;
+  max-width: 90vw;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+}
+#modal h3 { margin-bottom: 16px; font-family: var(--serif); font-size: 16px; font-weight: 500; }
+#modal input {
+  width: 100%; padding: 9px 11px;
+  border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--sans); font-size: 13.5px; color: var(--text);
+  background: var(--bg); margin-bottom: 10px; outline: none;
+}
+#modal input:focus { border-color: var(--accent); }
+.modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.btn-pri { padding: 8px 18px; background: var(--accent); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-family: var(--sans); font-size: 13px; font-weight: 500; }
+.btn-sec { padding: 8px 18px; background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-family: var(--sans); font-size: 13px; }
+
+/* ---- TOAST ---- */
+#toast {
+  position: fixed; bottom: 22px; left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: #222; color: #fff;
+  padding: 9px 20px; border-radius: 8px;
+  font-size: 13px; opacity: 0;
+  transition: all 0.25s; z-index: 3000;
+  pointer-events: none;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* SVG arrows */
+.conn-line {
+  fill: none;
+  stroke: #c2410c;
+  stroke-width: 1.5;
+  pointer-events: stroke;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.conn-line.dash { stroke-dasharray: 6 4; }
+.conn-line:hover { stroke: #7c2d12; stroke-width: 2.5; opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- TOOLBAR -->
+<div id="toolbar">
+  <input id="board-title" value="" spellcheck="false">
+  <div class="sep"></div>
+  <button class="tbtn" onclick="addCard('note')">📝 Note</button>
+  <button class="tbtn" onclick="addCard('image')">🖼 Image</button>
+  <button class="tbtn" onclick="addCard('link')">🔗 Link</button>
+  <button class="tbtn" onclick="addCard('checklist')">✅ Checklist</button>
+  <button class="tbtn" onclick="addCard('column')">📁 Column</button>
+  <div class="sep"></div>
+  <button class="tibtn" id="zm-in" onclick="doZoom(1.15)" title="Zoom in">+</button>
+  <span id="zoom-pct">100%</span>
+  <button class="tibtn" id="zm-out" onclick="doZoom(0.87)" title="Zoom out">−</button>
+  <button class="tibtn" onclick="resetView()" title="Reset view">⌂</button>
+  <div class="sep"></div>
+  <button class="tibtn" id="grid-btn" onclick="toggleGrid()" title="Snap to grid">⊞</button>
+  <button class="tibtn" id="dark-btn" onclick="toggleDark()" title="Dark mode">🌙</button>
+  <div class="spacer"></div>
+  <button class="tbtn" onclick="exportPNG()">📤 Export PNG</button>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div id="sidebar">
+    <div id="sidebar-hdr">Boards</div>
+    <div id="boards-list"></div>
+    <button id="add-board-btn" onclick="newBoard()">+ New Board</button>
+  </div>
+
+  <div id="canvas-wrap">
+    <svg id="conn-svg">
+      <defs>
+        <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#c2410c" opacity="0.7"/>
+        </marker>
+      </defs>
+    </svg>
+    <div id="canvas"></div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="ctx">
+  <div class="ctx-row" onclick="ctxDupe()">📋 Duplicate</div>
+  <div class="ctx-row" onclick="ctxToggleConn()">↔ Toggle arrow style</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-label">Color</div>
+  <div class="ctx-colors">
+    <div class="ctx-clr" style="background:#fff;border:1px solid #ccc" onclick="ctxColor('')" title="None"></div>
+    <div class="ctx-clr" style="background:#f5e08a" onclick="ctxColor('cy')"></div>
+    <div class="ctx-clr" style="background:#b3d4fe" onclick="ctxColor('cb')"></div>
+    <div class="ctx-clr" style="background:#a7f0be" onclick="ctxColor('cg')"></div>
+    <div class="ctx-clr" style="background:#f5a8d4" onclick="ctxColor('cp')"></div>
+    <div class="ctx-clr" style="background:#d4b4fe" onclick="ctxColor('cv')"></div>
+    <div class="ctx-clr" style="background:#fecda8" onclick="ctxColor('co')"></div>
+  </div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-row red" onclick="ctxDelete()">🗑 Delete card</div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-wrap" onclick="if(event.target===this)closeModal()">
+  <div id="modal">
+    <h3 id="modal-h"></h3>
+    <div id="modal-body"></div>
+    <div class="modal-btns">
+      <button class="btn-sec" onclick="closeModal()">Cancel</button>
+      <button class="btn-pri" onclick="modalOK()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ===================== STATE =====================
+let S = { boards: {}, activeId: null, cfg: { dark: false, grid: false } };
+
+// canvas transform
+let tx = 60, ty = 60, sc = 1;
+
+// interaction
+let panning = false, panOx = 0, panOy = 0;
+let dragging = false, dragId = null, dox = 0, doy = 0;
+let resizing = false, rezId = null;
+let connMode = false, connFrom = null;
+let tempPath = null;
+let ctxId = null, ctxConnId = null;
+let selId = null;
+let modalCb = null;
+let zi = 10;
+
+const COLORS = ['cy','cb','cg','cp','cv','co'];
+
+// ===================== PERSISTENCE =====================
+function save() { try { localStorage.setItem('bapp2', JSON.stringify(S)); } catch(e){} }
+function load() {
+  try { const d = localStorage.getItem('bapp2'); if (d) S = JSON.parse(d); } catch(e){}
+}
+
+// ===================== BOARD MANAGEMENT =====================
+function board() { return S.boards[S.activeId]; }
+
+function mkBoard(name) {
+  const id = 'b' + Date.now();
+  S.boards[id] = { id, name, cards: [], conns: [], tx: 60, ty: 60, sc: 1 };
+  return id;
+}
+
+function newBoard() {
+  const name = prompt('Board name:', 'New Board');
+  if (!name) return;
+  const id = mkBoard(name);
+  S.activeId = id;
+  save(); renderSidebar(); switchBoard(id);
+}
+
+function switchBoard(id) {
+  if (S.activeId && S.boards[S.activeId]) {
+    const b = S.boards[S.activeId];
+    b.tx = tx; b.ty = ty; b.sc = sc;
+  }
+  S.activeId = id;
+  const b = board();
+  tx = b.tx||60; ty = b.ty||60; sc = b.sc||1;
+  applyT();
+  renderSidebar();
+  renderAll();
+  document.getElementById('board-title').value = b.name;
+  save();
+}
+
+function delBoard(id, e) {
+  e.stopPropagation();
+  const keys = Object.keys(S.boards);
+  if (keys.length <= 1) { toast('Cannot delete last board'); return; }
+  if (!confirm('Delete board "' + S.boards[id].name + '"?')) return;
+  delete S.boards[id];
+  if (S.activeId === id) S.activeId = Object.keys(S.boards)[0];
+  save(); renderSidebar(); renderAll();
+  document.getElementById('board-title').value = board().name;
+}
+
+function renderSidebar() {
+  const list = document.getElementById('boards-list');
+  list.innerHTML = '';
+  Object.values(S.boards).forEach(b => {
+    const el = document.createElement('div');
+    el.className = 'board-row' + (b.id === S.activeId ? ' active' : '');
+    el.innerHTML = `<span>📋</span><span class="bname">${h(b.name)}</span><span class="bdel" data-bid="${b.id}">×</span>`;
+    el.addEventListener('click', ev => {
+      if (ev.target.classList.contains('bdel')) return;
+      if (b.id !== S.activeId) switchBoard(b.id);
+    });
+    el.querySelector('.bdel').addEventListener('click', ev => delBoard(b.id, ev));
+    list.appendChild(el);
+  });
+}
+
+document.getElementById('board-title').addEventListener('input', e => {
+  const b = board(); if (b) { b.name = e.target.value; renderSidebar(); save(); }
+});
+
+// ===================== CANVAS TRANSFORM =====================
+function applyT() {
+  document.getElementById('canvas').style.transform = `translate(${tx}px,${ty}px) scale(${sc})`;
+  // SVG follows canvas
+  const svg = document.getElementById('conn-svg');
+  svg.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`;
+  svg.style.transformOrigin = '0 0';
+  document.getElementById('zoom-pct').textContent = Math.round(sc * 100) + '%';
+}
+
+function snap(v) {
+  if (!S.cfg.grid) return v;
+  return Math.round(v / 24) * 24;
+}
+
+function toCanvas(cx, cy) {
+  const rect = document.getElementById('canvas-wrap').getBoundingClientRect();
+  return { x: (cx - rect.left - tx) / sc, y: (cy - rect.top - ty) / sc };
+}
+
+function doZoom(factor) {
+  const wrap = document.getElementById('canvas-wrap');
+  const rect = wrap.getBoundingClientRect();
+  const cx = rect.width / 2, cy = rect.height / 2;
+  const ns = Math.min(3, Math.max(0.15, sc * factor));
+  tx = cx - (cx - tx) * (ns / sc);
+  ty = cy - (cy - ty) * (ns / sc);
+  sc = ns;
+  applyT(); saveT();
+}
+
+function resetView() {
+  const wrap = document.getElementById('canvas-wrap');
+  const rect = wrap.getBoundingClientRect();
+  tx = rect.width / 2 - 240; ty = 80; sc = 1;
+  applyT(); saveT();
+}
+
+function saveT() {
+  const b = board();
+  if (b) { b.tx = tx; b.ty = ty; b.sc = sc; save(); }
+}
+
+// ===================== CANVAS EVENTS =====================
+function initCanvasEvents() {
+  const wrap = document.getElementById('canvas-wrap');
+
+  wrap.addEventListener('mousedown', e => {
+    const tgt = e.target;
+    // port drag
+    if (tgt.classList.contains('port')) return;
+    // resize handle
+    if (tgt.classList.contains('rsz') || tgt.closest('.rsz')) return;
+    // card drag
+    const cardEl = tgt.closest('.card');
+    if (cardEl) {
+      if (e.button !== 0) return;
+      if (tgt.contentEditable === 'true' || tgt.tagName === 'INPUT' || tgt.tagName === 'A' || tgt.classList.contains('cl-add')) return;
+      e.preventDefault();
+      dragId = cardEl.dataset.cid;
+      dragging = true;
+      const card = getCard(dragId);
+      const cp = toCanvas(e.clientX, e.clientY);
+      dox = cp.x - card.x; doy = cp.y - card.y;
+      cardEl.style.zIndex = ++zi;
+      selectCard(dragId);
+      return;
+    }
+    // pan
+    if (e.button === 0) {
+      panning = true;
+      panOx = e.clientX - tx; panOy = e.clientY - ty;
+      wrap.classList.add('grabbing');
+      deselect();
+    }
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (panning) {
+      tx = e.clientX - panOx; ty = e.clientY - panOy;
+      applyT();
+    }
+    if (dragging && dragId) {
+      const cp = toCanvas(e.clientX, e.clientY);
+      const card = getCard(dragId);
+      if (card) {
+        card.x = snap(cp.x - dox);
+        card.y = snap(cp.y - doy);
+        const el = document.getElementById('c' + dragId);
+        if (el) { el.style.left = card.x + 'px'; el.style.top = card.y + 'px'; }
+        redrawConns();
+      }
+    }
+    if (resizing && rezId) {
+      const cp = toCanvas(e.clientX, e.clientY);
+      const card = getCard(rezId);
+      if (card) {
+        card.w = Math.max(160, snap(cp.x - card.x));
+        card.h = Math.max(80, snap(cp.y - card.y));
+        const el = document.getElementById('c' + rezId);
+        if (el) { el.style.width = card.w + 'px'; el.style.height = card.h + 'px'; }
+        redrawConns();
+      }
+    }
+    if (connMode && tempPath) {
+      const srcCard = getCard(connFrom);
+      if (srcCard) {
+        const cp = toCanvas(e.clientX, e.clientY);
+        const sx = srcCard.x + srcCard.w / 2, sy = srcCard.y + srcCard.h / 2;
+        tempPath.setAttribute('d', curve(sx, sy, cp.x, cp.y));
+      }
+    }
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (panning) { panning = false; wrap.classList.remove('grabbing'); saveT(); }
+    if (dragging) { dragging = false; dragId = null; save(); }
+    if (resizing) { resizing = false; rezId = null; save(); }
+    if (connMode) {
+      // check if we released on a card
+      const tgt = document.elementFromPoint(e.clientX, e.clientY);
+      const cardEl = tgt && tgt.closest('.card');
+      if (cardEl && cardEl.dataset.cid !== connFrom) {
+        finishConn(cardEl.dataset.cid);
+      } else {
+        cancelConn();
+      }
+    }
+  });
+
+  // Wheel zoom
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    const rect = wrap.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.1 : 0.91;
+    const ns = Math.min(3, Math.max(0.15, sc * factor));
+    tx = mx - (mx - tx) * (ns / sc);
+    ty = my - (my - ty) * (ns / sc);
+    sc = ns;
+    applyT(); saveT();
+  }, { passive: false });
+
+  // Close ctx menu
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#ctx')) document.getElementById('ctx').style.display = 'none';
+  });
+
+  // Keyboard
+  document.addEventListener('keydown', e => {
+    if (e.target.contentEditable === 'true' || e.target.tagName === 'INPUT') return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selId) {
+      ctxId = selId; ctxDelete();
+    }
+    if (e.key === 'Escape') { deselect(); closeModal(); cancelConn(); }
+    if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey)) {
+      // undo not implemented, just prevent default
+      e.preventDefault();
+    }
+  });
+}
+
+// ===================== CARDS =====================
+function getCard(id) {
+  const b = board();
+  return b ? b.cards.find(c => c.id === id) : null;
+}
+
+function addCard(type, extra = {}) {
+  if ((type === 'image' || type === 'link') && !extra.src && !extra.url) {
+    openModal(type);
+    return;
+  }
+  const b = board(); if (!b) return;
+  const wrap = document.getElementById('canvas-wrap');
+  const rect = wrap.getBoundingClientRect();
+  const cx = (rect.width / 2 - tx) / sc;
+  const cy = (rect.height / 2 - ty) / sc;
+
+  const defaults = {
+    note:      { w: 240, h: 130, title: 'Note',      content: '' },
+    image:     { w: 240, h: 180, title: 'Image',     src: '', alt: '' },
+    link:      { w: 240, h: 100, title: 'Link',      url: '', linkTitle: '' },
+    checklist: { w: 240, h: 160, title: 'Checklist', items: [{ id: 'i1', text: 'Task 1', done: false }] },
+    column:    { w: 300, h: 340, title: 'Group',     content: '' },
+  };
+
+  const card = {
+    id: 'k' + Date.now() + Math.random().toString(36).slice(2,5),
+    type,
+    x: snap(cx - (defaults[type].w / 2)),
+    y: snap(cy - (defaults[type].h / 2)),
+    w: defaults[type].w,
+    h: defaults[type].h,
+    color: '',
+    ...defaults[type],
+    ...extra
+  };
+
+  b.cards.push(card);
+  mountCard(card);
+  redrawConns();
+  save();
+}
+
+function mountCard(card) {
+  const canvas = document.getElementById('canvas');
+  const old = document.getElementById('c' + card.id);
+  if (old) old.remove();
+
+  const el = document.createElement('div');
+  el.id = 'c' + card.id;
+  el.dataset.cid = card.id;
+  el.className = 'card' + (card.color ? ' ' + card.color : '') + (card.type === 'column' ? ' col-card' : '');
+  el.style.cssText = `left:${card.x}px;top:${card.y}px;width:${card.w}px;height:${card.h}px;z-index:${++zi}`;
+
+  el.innerHTML = buildCard(card);
+  canvas.appendChild(el);
+  wireCard(el, card);
+}
+
+function buildCard(card) {
+  const icons = { note:'📝', image:'🖼', link:'🔗', checklist:'✅', column:'📁' };
+  let body = '';
+  switch (card.type) {
+    case 'note':
+      body = `<div class="card-body" contenteditable="true" data-cid="${card.id}" data-field="content" data-ph="Start typing...">${card.content||''}</div>`;
+      break;
+    case 'image':
+      body = card.src
+        ? `<div class="card-img-wrap"><img src="${ha(card.src)}" alt="${ha(card.alt||'')}"></div>`
+        : `<div class="card-body" style="display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px">No image set</div>`;
+      break;
+    case 'link':
+      body = `<div class="card-body link-body">
+        <div class="link-title-el">${h(card.linkTitle || card.url || 'Untitled')}</div>
+        ${card.url ? `<a class="link-url-el" href="${ha(card.url)}" target="_blank" rel="noopener">${h(card.url)}</a>` : ''}
+      </div>`;
+      break;
+    case 'checklist':
+      const rows = (card.items||[]).map(it => `
+        <div class="cl-item${it.done?' done':''}" data-iid="${it.id}">
+          <input type="checkbox"${it.done?' checked':''} onchange="checkToggle('${card.id}','${it.id}',this.checked)">
+          <input class="cl-text" value="${ha(it.text)}" onblur="checkText('${card.id}','${it.id}',this.value)" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+        </div>`).join('');
+      body = `<div class="card-body" style="overflow:auto">
+        <div class="cl-items">${rows}</div>
+        <div class="cl-add" onclick="addCheckItem('${card.id}')">+ Add item</div>
+      </div>`;
+      break;
+    case 'column':
+      body = `<div class="card-body" style="display:flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--text-muted)">Drop zone</div>`;
+      break;
+  }
+
+  return `
+    <div class="card-hdr">
+      <span class="card-icon">${icons[card.type]||'📝'}</span>
+      <input class="card-title-input" value="${ha(card.title||card.type)}" onblur="cardTitle('${card.id}',this.value)" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" spellcheck="false">
+    </div>
+    ${body}
+    <div class="rsz" data-rid="${card.id}">
+      <svg width="14" height="14"><path d="M2 12 L12 2 M6 12 L12 6 M10 12 L12 10" stroke="var(--text-muted)" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </div>
+    <div class="ports">
+      <div class="port port-t" data-pfrom="${card.id}"></div>
+      <div class="port port-b" data-pfrom="${card.id}"></div>
+      <div class="port port-l" data-pfrom="${card.id}"></div>
+      <div class="port port-r" data-pfrom="${card.id}"></div>
+    </div>
+  `;
+}
+
+function wireCard(el, card) {
+  // resize
+  el.querySelector('.rsz').addEventListener('mousedown', e => {
+    e.stopPropagation(); e.preventDefault();
+    resizing = true; rezId = card.id;
+  });
+
+  // ports
+  el.querySelectorAll('.port').forEach(p => {
+    p.addEventListener('mousedown', e => {
+      e.stopPropagation(); e.preventDefault();
+      startConn(card.id);
+    });
+  });
+
+  // context menu
+  el.addEventListener('contextmenu', e => {
+    e.preventDefault(); e.stopPropagation();
+    ctxId = card.id; ctxConnId = null;
+    showCtx(e.clientX, e.clientY);
+  });
+
+  // contenteditable save
+  el.querySelectorAll('[contenteditable]').forEach(ce => {
+    ce.addEventListener('blur', () => {
+      const f = ce.dataset.field;
+      const c = getCard(ce.dataset.cid);
+      if (f && c) { c[f] = ce.innerHTML; save(); }
+    });
+    ce.addEventListener('mousedown', e => e.stopPropagation());
+  });
+}
+
+function renderAll() {
+  const canvas = document.getElementById('canvas');
+  // Remove all cards
+  Array.from(canvas.querySelectorAll('.card')).forEach(el => el.remove());
+  // Clear SVG (keep defs)
+  const svg = document.getElementById('conn-svg');
+  Array.from(svg.children).forEach(el => { if (el.tagName !== 'defs') el.remove(); });
+
+  const b = board(); if (!b) return;
+  b.cards.forEach(c => mountCard(c));
+  redrawConns();
+}
+
+function selectCard(id) {
+  deselect();
+  selId = id;
+  const el = document.getElementById('c' + id);
+  if (el) el.classList.add('sel');
+}
+
+function deselect() {
+  if (selId) {
+    const el = document.getElementById('c' + selId);
+    if (el) el.classList.remove('sel');
+    selId = null;
+  }
+}
+
+// Card data updates
+function cardTitle(id, val) { const c = getCard(id); if (c) { c.title = val; save(); } }
+function checkToggle(cid, iid, done) {
+  const c = getCard(cid); if (!c) return;
+  const it = c.items.find(i => i.id === iid);
+  if (it) {
+    it.done = done;
+    const row = document.querySelector(`[data-iid="${iid}"]`);
+    if (row) row.className = 'cl-item' + (done ? ' done' : '');
+    save();
+  }
+}
+function checkText(cid, iid, text) {
+  const c = getCard(cid); if (!c) return;
+  const it = c.items.find(i => i.id === iid);
+  if (it) { it.text = text; save(); }
+}
+function addCheckItem(cid) {
+  const c = getCard(cid); if (!c) return;
+  c.items.push({ id: 'i' + Date.now(), text: 'New task', done: false });
+  mountCard(c); save();
+}
+
+// ===================== CONNECTIONS =====================
+function startConn(fromId) {
+  connMode = true; connFrom = fromId;
+  const svg = document.getElementById('conn-svg');
+  tempPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  tempPath.setAttribute('stroke', '#c2410c');
+  tempPath.setAttribute('stroke-width', '2');
+  tempPath.setAttribute('fill', 'none');
+  tempPath.setAttribute('stroke-dasharray', '5 4');
+  svg.appendChild(tempPath);
+}
+
+function finishConn(toId) {
+  connMode = false;
+  if (tempPath) { tempPath.remove(); tempPath = null; }
+  const b = board(); if (!b) return;
+  // Avoid duplicate
+  if (b.conns.find(c => c.from === connFrom && c.to === toId)) return;
+  b.conns.push({ id: 'conn' + Date.now(), from: connFrom, to: toId, dash: false });
+  redrawConns(); save();
+}
+
+function cancelConn() {
+  connMode = false; connFrom = null;
+  if (tempPath) { tempPath.remove(); tempPath = null; }
+}
+
+function curve(x1, y1, x2, y2) {
+  const dx = Math.abs(x2 - x1) * 0.45;
+  return `M${x1} ${y1} C${x1+dx} ${y1} ${x2-dx} ${y2} ${x2} ${y2}`;
+}
+
+function redrawConns() {
+  const svg = document.getElementById('conn-svg');
+  Array.from(svg.children).forEach(el => {
+    if (el.tagName !== 'defs' && el !== tempPath) el.remove();
+  });
+  const b = board(); if (!b) return;
+  b.conns.forEach(conn => {
+    const fc = getCard(conn.from), tc = getCard(conn.to);
+    if (!fc || !tc) return;
+    const x1 = fc.x + fc.w / 2, y1 = fc.y + fc.h / 2;
+    const x2 = tc.x + tc.w / 2, y2 = tc.y + tc.h / 2;
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', curve(x1, y1, x2, y2));
+    path.setAttribute('class', 'conn-line' + (conn.dash ? ' dash' : ''));
+    path.setAttribute('marker-end', 'url(#arr)');
+    path.addEventListener('contextmenu', e => {
+      e.preventDefault(); e.stopPropagation();
+      ctxConnId = conn.id; ctxId = null;
+      showCtx(e.clientX, e.clientY);
+    });
+    path.addEventListener('click', e => {
+      if (e.detail === 2) {
+        const b2 = board();
+        if (b2) {
+          b2.conns = b2.conns.filter(c => c.id !== conn.id);
+          redrawConns(); save();
+        }
+      }
+    });
+
+    if (tempPath) svg.insertBefore(path, tempPath);
+    else svg.appendChild(path);
+  });
+}
+
+// ===================== CONTEXT MENU =====================
+function showCtx(x, y) {
+  const m = document.getElementById('ctx');
+  m.style.display = 'block';
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  requestAnimationFrame(() => {
+    const r = m.getBoundingClientRect();
+    if (r.right > window.innerWidth) m.style.left = (x - r.width) + 'px';
+    if (r.bottom > window.innerHeight) m.style.top = (y - r.height) + 'px';
+  });
+}
+function ctxDupe() {
+  const c = getCard(ctxId); if (!c) return;
+  const b = board();
+  const nc = JSON.parse(JSON.stringify(c));
+  nc.id = 'k' + Date.now(); nc.x += 24; nc.y += 24;
+  b.cards.push(nc); mountCard(nc); save();
+  document.getElementById('ctx').style.display = 'none';
+}
+function ctxColor(cls) {
+  const c = getCard(ctxId); if (!c) return;
+  c.color = cls;
+  const el = document.getElementById('c' + ctxId);
+  if (el) {
+    el.className = 'card' + (cls ? ' ' + cls : '') + (c.type === 'column' ? ' col-card' : '') + (el.classList.contains('sel') ? ' sel' : '');
+  }
+  save(); document.getElementById('ctx').style.display = 'none';
+}
+function ctxDelete() {
+  const b = board(); if (!b) return;
+  if (ctxId) {
+    b.cards = b.cards.filter(c => c.id !== ctxId);
+    b.conns = b.conns.filter(c => c.from !== ctxId && c.to !== ctxId);
+    const el = document.getElementById('c' + ctxId);
+    if (el) el.remove();
+    if (selId === ctxId) selId = null;
+    redrawConns(); save();
+  }
+  document.getElementById('ctx').style.display = 'none';
+}
+function ctxToggleConn() {
+  if (!ctxConnId) { document.getElementById('ctx').style.display = 'none'; return; }
+  const b = board(); if (!b) return;
+  const conn = b.conns.find(c => c.id === ctxConnId);
+  if (conn) { conn.dash = !conn.dash; redrawConns(); save(); }
+  document.getElementById('ctx').style.display = 'none';
+}
+
+// ===================== MODAL =====================
+function openModal(type) {
+  const modal = document.getElementById('modal');
+  document.getElementById('modal-h').textContent = type === 'image' ? 'Add Image' : 'Add Link';
+  const body = document.getElementById('modal-body');
+  if (type === 'image') {
+    body.innerHTML = `
+      <input id="mi1" type="url" placeholder="Image URL (https://...)">
+      <input id="mi2" type="text" placeholder="Alt text (optional)">
+    `;
+    modalCb = () => {
+      const src = document.getElementById('mi1').value.trim();
+      if (!src) { toast('Please enter a URL'); return; }
+      addCard('image', { src, alt: document.getElementById('mi2').value }); closeModal();
+    };
+  } else {
+    body.innerHTML = `
+      <input id="mi1" type="url" placeholder="URL (https://...)">
+      <input id="mi2" type="text" placeholder="Title (optional)">
+    `;
+    modalCb = () => {
+      const url = document.getElementById('mi1').value.trim();
+      if (!url) { toast('Please enter a URL'); return; }
+      addCard('link', { url, linkTitle: document.getElementById('mi2').value || url }); closeModal();
+    };
+  }
+  document.getElementById('modal-wrap').classList.add('open');
+  setTimeout(() => document.getElementById('mi1')?.focus(), 60);
+}
+function closeModal() {
+  document.getElementById('modal-wrap').classList.remove('open');
+  modalCb = null;
+}
+function modalOK() { if (modalCb) modalCb(); }
+document.getElementById('modal-wrap').addEventListener('keydown', e => {
+  if (e.key === 'Enter') modalOK();
+});
+
+// ===================== SETTINGS =====================
+function toggleDark() {
+  S.cfg.dark = !S.cfg.dark;
+  applySettings(); save();
+}
+function toggleGrid() {
+  S.cfg.grid = !S.cfg.grid;
+  document.getElementById('grid-btn').classList.toggle('on', S.cfg.grid);
+  toast('Snap to grid ' + (S.cfg.grid ? 'on' : 'off')); save();
+}
+function applySettings() {
+  document.body.classList.toggle('dark', S.cfg.dark);
+  document.getElementById('dark-btn').classList.toggle('on', S.cfg.dark);
+  document.getElementById('grid-btn').classList.toggle('on', S.cfg.grid);
+}
+
+// ===================== EXPORT =====================
+function exportPNG() {
+  const b = board();
+  if (!b || !b.cards.length) { toast('Nothing to export'); return; }
+  if (typeof html2canvas === 'undefined') { toast('Export unavailable (CDN blocked)'); return; }
+  toast('Rendering...');
+  html2canvas(document.getElementById('canvas-wrap'), {
+    useCORS: true, allowTaint: true, scale: 1.5,
+    backgroundColor: S.cfg.dark ? '#1a1a2a' : '#f2ede8'
+  }).then(cnv => {
+    const a = document.createElement('a');
+    a.download = (b.name || 'board') + '.png';
+    a.href = cnv.toDataURL('image/png');
+    a.click();
+    toast('Exported!');
+  }).catch(() => toast('Export failed'));
+}
+
+// ===================== HELPERS =====================
+function h(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function ha(s) { return String(s||'').replace(/"/g,'&quot;'); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ===================== BOOT =====================
+function init() {
+  load();
+  if (!Object.keys(S.boards).length) {
+    const id = mkBoard('My First Board');
+    S.activeId = id;
+    // Add a welcome card
+    const b = S.boards[id];
+    b.cards.push({
+      id: 'kwelcome', type: 'note', x: 80, y: 80, w: 260, h: 140, color: 'cb',
+      title: 'Welcome!', content: 'This is your infinite canvas.<br>Drag to pan, scroll to zoom.<br>Right-click cards for options.<br>Drag from the blue dots to connect cards.'
+    });
+    b.cards.push({
+      id: 'kwelcome2', type: 'checklist', x: 380, y: 80, w: 240, h: 160, color: 'cg',
+      title: 'Quick Start',
+      items: [
+        { id: 'i1', text: 'Add a Note card', done: false },
+        { id: 'i2', text: 'Create a new board', done: false },
+        { id: 'i3', text: 'Connect two cards', done: false },
+        { id: 'i4', text: 'Try dark mode 🌙', done: false },
+      ]
+    });
+  }
+  if (!S.activeId || !S.boards[S.activeId]) {
+    S.activeId = Object.keys(S.boards)[0];
+  }
+  applySettings();
+  renderSidebar();
+  renderAll();
+  const b = board();
+  if (b.tx !== undefined) { tx = b.tx; ty = b.ty; sc = b.sc||1; } else { tx=60; ty=60; sc=1; }
+  applyT();
+  document.getElementById('board-title').value = b.name;
+  initCanvasEvents();
+}
+
+init();
+</script>
+</body>
+</html>
